@@ -1,0 +1,6 @@
+*.o
+*.dat
+*.gld
+*.mjl*
+.ydb/
+db/

@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+export ydb_chset=UTF-8
+
+if [ -f /usr/local/etc/ydb_env_set ]; then
+  set +u
+  # shellcheck disable=SC1091
+  source /usr/local/etc/ydb_env_set >/dev/null
+  set -u
+fi
+
+export ydb_routines="${ROOT}/src ${ydb_routines:-}"
+exec yottadb -run START^SUN7CLI "$@"

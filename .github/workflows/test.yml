@@ -1,0 +1,59 @@
+name: test
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'bin/**'
+      - 'fixtures/**'
+      - '.github/workflows/test.yml'
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'bin/**'
+      - 'fixtures/**'
+      - '.github/workflows/test.yml'
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: checkout
+        uses: actions/checkout@v4
+
+      - name: install gnu coreutils and yottadb prerequisites
+        run: |
+          sudo apt-get update
+          # YottaDB requires GNU coreutils (Ubuntu 26.04 defaults to rust-coreutils)
+          sudo apt-get install -y --allow-remove-essential coreutils-from-gnu coreutils-from-uutils-
+          sudo apt-get install -y wget binutils pkg-config file libelf-dev libjansson-dev libicu-dev
+
+      - name: install yottadb with utf-8 support
+        run: |
+          mkdir -p /tmp/ydbinstall
+          wget -q -O /tmp/ydbinstall/ydbinstall.sh https://gitlab.com/YottaDB/DB/YDB/raw/master/sr_unix/ydbinstall.sh
+          chmod +x /tmp/ydbinstall/ydbinstall.sh
+          sudo /tmp/ydbinstall/ydbinstall.sh --utf8 --verbose
+
+      - name: run pure-mumps test suite
+        run: ./bin/sunyata7 test
+
+      - name: run cli and fixture smoke tests
+        run: |
+          ./bin/sunyata7 parse < fixtures/impermanence.hl7
+          ./bin/sunyata7 redelimit "☸" < fixtures/admit.hl7
+          ./bin/sunyata7 reset
+          ./bin/sunyata7 adt < fixtures/admit.hl7
+          ./bin/sunyata7 adt < fixtures/impermanence.hl7
+          ./bin/sunyata7 adt < fixtures/admit2.hl7
+          ./bin/sunyata7 adt < fixtures/swap.hl7
+          ./bin/sunyata7 adt < fixtures/bardo_dharma.hl7
+          ./bin/sunyata7 adt < fixtures/merge.hl7
+          ./bin/sunyata7 census
+          ./bin/sunyata7 merge-all
+          ./bin/sunyata7 census
+          ./bin/sunyata7 koan drop < fixtures/admit.hl7
+          ./bin/sunyata7 koan self | head -n 10
+          ./bin/sunyata7 reset
