@@ -89,8 +89,46 @@ try the dada filters:
 
 ```bash
 ./bin/sunyata7 koan drop < fixtures/admit.hl7
+./bin/sunyata7 koan drift 2 < fixtures/admit.hl7
+./bin/sunyata7 koan dissolve < fixtures/admit.hl7
+./bin/sunyata7 koan zcorpse < fixtures/admit.hl7
+./bin/sunyata7 koan nest < fixtures/admit.hl7 | ./bin/sunyata7 koan unnest
+./bin/sunyata7 koan math "1+2*3"
 ./bin/sunyata7 koan self
+./bin/sunyata7 koan verify-self
 ```
 
 `koan self` uses `$TEXT` to emit `SUN7KOAN.m` itself as an `ORU^R01` observation.
 observer equals observed.
+
+walk `^SUN7` as a `$DATA` tree:
+
+```bash
+./bin/sunyata7 tetra
+```
+
+send a deprecated v2.3 `QRD` query:
+
+```bash
+./bin/sunyata7 adt < fixtures/query_deprecated.hl7
+```
+
+run native mllp over tcp (default port 2575):
+
+```bash
+./bin/sunyata7 serve 2575
+./bin/sunyata7 send 127.0.0.1 2575 < fixtures/admit.hl7
+```
+
+watch two mumps `JOB` processes debate over mllp:
+
+```bash
+./bin/sunyata7 monks 6
+```
+
+run the eightfold-path fuzzer (888 deterministic messages) or full local ci:
+
+```bash
+./bin/sunyata7 fuzz 888
+./bin/ci
+```

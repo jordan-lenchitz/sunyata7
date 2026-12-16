@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+
+echo "=== 1. pure-mumps unit, utf-8 stress, edge, mllp, and two-monks suite ==="
+./bin/sunyata7 test
+
+echo "=== 2. eightfold-path deterministic fuzzer (888 messages) ==="
+./bin/sunyata7 fuzz 888 108
+
+echo "=== 3. cli and fixture smoke pipeline ==="
+./bin/sunyata7 parse < fixtures/impermanence.hl7 >/dev/null
+./bin/sunyata7 parse < fixtures/utf8_stress.hl7 >/dev/null
+./bin/sunyata7 redelimit "☸" < fixtures/admit.hl7 >/dev/null
+./bin/sunyata7 reset >/dev/null
+./bin/sunyata7 adt < fixtures/admit.hl7 >/dev/null
+./bin/sunyata7 adt < fixtures/impermanence.hl7 >/dev/null
+./bin/sunyata7 adt < fixtures/admit2.hl7 >/dev/null
+./bin/sunyata7 adt < fixtures/swap.hl7 >/dev/null
+./bin/sunyata7 adt < fixtures/bardo_dharma.hl7 >/dev/null
+./bin/sunyata7 adt < fixtures/query_deprecated.hl7 | grep -q "QRD deprecated since 2000"
+./bin/sunyata7 adt < fixtures/query_deprecated.hl7 | grep -q "^PID|"
+./bin/sunyata7 adt < fixtures/merge.hl7 >/dev/null
+./bin/sunyata7 census >/dev/null
+./bin/sunyata7 tetra | grep -q "interbeing"
+./bin/sunyata7 merge-all >/dev/null
+./bin/sunyata7 koan drop < fixtures/admit.hl7 | grep -q "^NTE|"
+./bin/sunyata7 koan drift 2 < fixtures/admit.hl7 | grep -q "^MSH│"
+./bin/sunyata7 koan dissolve < fixtures/admit.hl7 | grep -q "CLOUD MORNING"
+./bin/sunyata7 koan zcorpse < fixtures/admit.hl7 | grep -q "DR. SMITH IS PLAYING GOLF"
+./bin/sunyata7 koan nest < fixtures/admit.hl7 | ./bin/sunyata7 koan unnest | grep -q "^MSH|"
+./bin/sunyata7 koan verify-self | grep -q "observer equals observed"
+./bin/sunyata7 koan math "1+2*3" | grep -q "|9|"
+./bin/sunyata7 monks 6 12578 | grep -q "two monks turned out to be one puddle"
+./bin/sunyata7 reset >/dev/null
+echo "  ok  cli and fixture smoke pipeline passed"
+
+echo "=== 4. dharma prose check ==="
+if grep -rni "empt" README.md src fixtures bin/sunyata7 .github/workflows/koan.yml; then
+  echo "  FAIL unwanted translation found"
+  exit 1
+fi
+if grep -rn '[—–]' README.md src fixtures bin/sunyata7 .github/workflows/koan.yml; then
+  echo "  FAIL em/en dash found"
+  exit 1
+fi
+echo "  ok  prose check passed"
+
+echo "=== śūnyatā7 ci: 100% green ==="

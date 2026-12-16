@@ -2,35 +2,54 @@ SUN7CLI ; śūnyatā7 command-line interface
  ; pure mumps entrypoint invoked by bin/sunyata7
  ;
 START ; dispatch based on $ZCMDLINE
- N CMD,ARG1,LINES,OUT,I,N
+ N CMD,ARG1,ARG2,REST,N
  U $P:(NOWRAP)
  S CMD=$$LOWER($P($ZCMDLINE," ",1))
- S ARG1=$P($ZCMDLINE," ",2,99)
+ S ARG1=$P($ZCMDLINE," ",2)
+ S ARG2=$P($ZCMDLINE," ",3)
+ S REST=$P($ZCMDLINE," ",2,99)
  I (CMD="")!(CMD="help")!(CMD="-h")!(CMD="--help") D USAGE Q
  I CMD="test" D RUN^SUN7TEST Q
+ I CMD="test-unit" D UNIT^SUN7TEST Q
+ I CMD="test-net" D NET^SUN7TEST Q
+ I CMD="fuzz" D  Q
+ . N OK S OK=$$RUN^SUN7FUZZ(ARG1,ARG2,0)
  I CMD="parse" D CMDparse Q
- I CMD="redelimit" D CMDredel(ARG1) Q
+ I CMD="redelimit" D CMDredel(REST) Q
  I CMD="adt" D CMDadt Q
  I CMD="census" D CENSUS^SUN7ADT Q
+ I CMD="tetra" D SHOW^SUN7CAT($S(REST'="":REST,1:"^SUN7")) Q
  I CMD="merge-all" D  Q
  . S N=$$MERGEALL^SUN7ADT()
  . W "śūnyatā7: collapsed ",N," being(s) into mrn 0",!
  I CMD="reset" D RESET^SUN7ADT W "śūnyatā7: census released",! Q
- I CMD="koan" D CMDkoan(ARG1) Q
+ I CMD="serve" D SERVE^SUN7MLLP(ARG1,ARG2,0,"ADT") Q
+ I CMD="send" D CMDsend(ARG1,ARG2) Q
+ I CMD="monks" D  Q
+ . N DONE S DONE=$$DIALOGUE^SUN7MONK(ARG1,ARG2,0)
+ I CMD="koan" D CMDkoan(ARG1,$P($ZCMDLINE," ",3,99)) Q
  W "śūnyatā7: unknown command '",CMD,"'",!
  D USAGE
  Q
  ;
 USAGE ; print concise usage
  W "śūnyatā7 (pure mumps hl7 v2)",!
- W "  sunyata7 test               run pure-mumps test suite",!
- W "  sunyata7 parse              parse hl7 from stdin and show openness states",!
- W "  sunyata7 redelimit <char>   re-emit hl7 from stdin with new component delimiter",!
- W "  sunyata7 adt                process adt message from stdin and emit ack",!
- W "  sunyata7 census             inspect ^SUN7 beings and $DATA tetralemma states",!
- W "  sunyata7 merge-all          collapse all beings into mrn 0",!
- W "  sunyata7 reset              release ^SUN7 census",!
- W "  sunyata7 koan [self|drop]   emit self-observing obx or drop a pipe from stdin",!
+ W "  sunyata7 test                   run full pure-mumps test suite",!
+ W "  sunyata7 test-unit              run unit, utf-8 stress, and edge tests",!
+ W "  sunyata7 test-net               run live loopback mllp and monks tests",!
+ W "  sunyata7 fuzz [count] [seed]    property fuzzing (default 888 messages)",!
+ W "  sunyata7 parse                  parse hl7 from stdin and show openness states",!
+ W "  sunyata7 redelimit <char>       re-emit hl7 from stdin with new component delimiter",!
+ W "  sunyata7 adt                    process adt or qry message from stdin and emit ack",!
+ W "  sunyata7 census                 inspect ^SUN7 beings and $DATA tetralemma states",!
+ W "  sunyata7 tetra [root]           walk ^SUN7 tree via $ORDER with $DATA states",!
+ W "  sunyata7 merge-all              collapse all beings into mrn 0",!
+ W "  sunyata7 reset                  release ^SUN7 census",!
+ W "  sunyata7 serve [port] [max]     native mllp tcp listener (default :2575)",!
+ W "  sunyata7 send [host] [port]     send stdin over mllp and print unwrapped ack",!
+ W "  sunyata7 monks [turns] [port]   two mumps JOB processes debating over mllp",!
+ W "  sunyata7 koan <mode> [arg]      self | verify-self | drop | drift | dissolve |",!
+ W "                                  zcorpse | nest | unnest | math",!
  Q
  ;
 READIN(LINES) ; read lines from stdin until EOF
@@ -75,20 +94,57 @@ CMDredel(COMP) ; re-emit stdin with a new component delimiter
  F I=1:1:$G(OUT) W OUT(I),!
  Q
  ;
-CMDadt ; process stdin through non-dual ADT engine and emit ACK
+CMDadt ; process stdin through non-dual ADT / QRY engine and emit reply
  N LINES,ACKOUT,I
  D READIN(.LINES)
  D HANDLE^SUN7ADT(.LINES,.ACKOUT)
  F I=1:1:$G(ACKOUT) W ACKOUT(I),!
  Q
  ;
-CMDkoan(MODE) ; run a koan generator
- N LINES,OUT,I
+CMDsend(HOST,PORT) ; send stdin over MLLP and print reply
+ N LINES,REPLY,OK,I
+ I HOST="" S HOST="127.0.0.1"
+ I +PORT=0 S PORT=2575
+ D READIN(.LINES)
+ S OK=$$SEND^SUN7MLLP(HOST,PORT,.LINES,.REPLY)
+ I 'OK W "śūnyatā7 send: no reply from ",HOST,":",PORT,! S $ZSTATUS="",$ECODE="" ZHALT 1
+ F I=1:1:$G(REPLY) W REPLY(I),!
+ Q
+ ;
+CMDkoan(MODE,ARG) ; run a koan filter or generator
+ N LINES,OUT,I,OK,REP
  S MODE=$$LOWER(MODE)
  I MODE="drop" D  Q
  . D READIN(.LINES)
- . D DROPPIPE^SUN7KOAN(.LINES,.OUT)
+ . D DROPPIPE^SUN7KOAN(.LINES,.OUT,$S(ARG'="":ARG,1:"PID"))
  . F I=1:1:$G(OUT) W OUT(I),!
+ I MODE="drift" D  Q
+ . D READIN(.LINES)
+ . D DRIFT^SUN7KOAN(.LINES,.OUT,ARG)
+ . F I=1:1:$G(OUT) W OUT(I),!
+ I MODE="dissolve" D  Q
+ . D READIN(.LINES)
+ . D DISSOLVE^SUN7KOAN(.LINES,.OUT)
+ . F I=1:1:$G(OUT) W OUT(I),!
+ I MODE="zcorpse" D  Q
+ . D READIN(.LINES)
+ . D ZCORPSE^SUN7KOAN(.LINES,.OUT)
+ . F I=1:1:$G(OUT) W OUT(I),!
+ I MODE="nest" D  Q
+ . D READIN(.LINES)
+ . D NEST^SUN7KOAN(.LINES,.OUT)
+ . F I=1:1:$G(OUT) W OUT(I),!
+ I MODE="unnest" D  Q
+ . D READIN(.LINES)
+ . D UNNEST^SUN7KOAN(.LINES,.OUT)
+ . F I=1:1:$G(OUT) W OUT(I),!
+ I MODE="math" D  Q
+ . D ZMATH^SUN7KOAN(ARG,.OUT)
+ . F I=1:1:$G(OUT) W OUT(I),!
+ I MODE="verify-self" D  Q
+ . S OK=$$VERIFYSELF^SUN7KOAN(.REP)
+ . W "śūnyatā7 ",REP,!
+ . I 'OK S $ZSTATUS="",$ECODE="" ZHALT 1
  D OBXSELF^SUN7KOAN(.OUT)
  F I=1:1:$G(OUT) W OUT(I),!
  Q

@@ -17,7 +17,8 @@ HANDLE(LINES,ACKOUT) ; process an HL7 ADT message and build ACKOUT(1..n)
  S EVT=$$FIELD^SUN7PARSE(.MSG,"MSH",9,2)
  S CTRL=$$FIELD^SUN7PARSE(.MSG,"MSH",10)
  ;
- I TYPE'="ADT" D BUILDACK(.ACKOUT,"AR",CTRL,"mu: only ADT events enter this census","MSH^1^9","200^unsupported message type",SENDAPP,SENDFAC,.DELIM) Q
+ I TYPE="QRY" D DOQRY(.MSG,.ACKOUT,CTRL,SENDAPP,SENDFAC,.DELIM) Q
+ I TYPE'="ADT" D BUILDACK(.ACKOUT,"AR",CTRL,"mu: only ADT and QRY enter this census","MSH^1^9","200^unsupported message type",SENDAPP,SENDFAC,.DELIM) Q
  ;
  I EVT="A01" D DOA01(.MSG,.ACKOUT,CTRL,SENDAPP,SENDFAC,.DELIM) Q
  I EVT="A03" D DOA03(.MSG,.ACKOUT,CTRL,SENDAPP,SENDFAC,.DELIM) Q
@@ -80,6 +81,7 @@ DOA17(MSG,ACKOUT,CTRL,SAPP,SFAC,D) ; A17 swap patients (two beds exchange storie
  S MRN2=$$PIDMRN(.MSG,2)
  I (MRN1="")!(MRN2="") D BUILDACK(.ACKOUT,"AE",CTRL,"swap requires two PID segments","PID^2^3","101^required field missing",SAPP,SFAC,.D) Q
  I ('$D(^SUN7("BEING",MRN1)))!('$D(^SUN7("BEING",MRN2))) D BUILDACK(.ACKOUT,"AE",CTRL,"both beings must exist before swap","PID^1^3","204^unknown key identifier",SAPP,SFAC,.D) Q
+ I MRN1=MRN2 D BUILDACK(.ACKOUT,"AA",CTRL,"accepted: "_MRN1_" swapped with itself","","",SAPP,SFAC,.D) Q
  S LOC1=$G(^SUN7("BEING",MRN1,"LOC"))
  S LOC2=$G(^SUN7("BEING",MRN2,"LOC"))
  I LOC2'="" S ^SUN7("BEING",MRN1,"LOC")=LOC2
@@ -118,6 +120,7 @@ DOA24(MSG,ACKOUT,CTRL,SAPP,SFAC,D) ; A24 link patients (explicit interbeing)
  S MRN1=$$PIDMRN(.MSG,1)
  S MRN2=$$PIDMRN(.MSG,2)
  I (MRN1="")!(MRN2="") D BUILDACK(.ACKOUT,"AE",CTRL,"link requires two PID segments","PID^2^3","101^required field missing",SAPP,SFAC,.D) Q
+ I MRN1=MRN2 D BUILDACK(.ACKOUT,"AA",CTRL,"accepted: "_MRN1_" already interbeing with itself","","",SAPP,SFAC,.D) Q
  S ^SUN7("BEING",MRN1,"LINK",MRN2)=1
  S ^SUN7("BEING",MRN2,"LINK",MRN1)=1
  D LOGEVT(MRN1,"A24","linked with "_MRN2)
@@ -139,14 +142,48 @@ DOA37(MSG,ACKOUT,CTRL,SAPP,SFAC,D) ; A37 unlink patients
  ;
 DOA40(MSG,ACKOUT,CTRL,SAPP,SFAC,D) ; A40 merge patient identifiers (non-dual collapse)
  N SURV,PRIOR
- S SURV=$$PIDMRN(.MSG,1)
- S PRIOR=$$FIELD^SUN7PARSE(.MSG,"MRG",1,1)
+ S SURV=$$RESOLVE($$PIDMRN(.MSG,1))
+ S PRIOR=$$RESOLVE($$FIELD^SUN7PARSE(.MSG,"MRG",1,1))
  I SURV="" D BUILDACK(.ACKOUT,"AE",CTRL,"merge requires surviving PID-3","PID^1^3","101^required field missing",SAPP,SFAC,.D) Q
  I PRIOR="" D BUILDACK(.ACKOUT,"AE",CTRL,"merge requires prior MRG-1","MRG^1^1","101^required field missing",SAPP,SFAC,.D) Q
  I SURV=PRIOR D BUILDACK(.ACKOUT,"AA",CTRL,"already one: "_SURV,"","",SAPP,SFAC,.D) Q
  D MERGEONE(PRIOR,SURV)
  D ADDNOTES(.MSG,SURV)
  D BUILDACK(.ACKOUT,"AA",CTRL,"accepted: "_PRIOR_" and "_SURV_" were never two","","",SAPP,SFAC,.D)
+ Q
+ ;
+RESOLVE(MRN) ; follow transitive A40 merge chains with cycle guard
+ N CUR,STEPS
+ S CUR=MRN,STEPS=0
+ I CUR="" Q ""
+ F  Q:'$D(^SUN7("MERGED",CUR))  Q:STEPS>32  S CUR=^SUN7("MERGED",CUR),STEPS=STEPS+1
+ Q CUR
+ ;
+DOQRY(MSG,ACKOUT,CTRL,SAPP,SFAC,D) ; deprecated QRY^A19 / QRD / QRF query handler
+ N F,C,D2,MRN,RM,NAME,DOB,SEX,ADDR,ST,LOC,QSI
+ K ACKOUT
+ I $D(D) M D2=D
+ D FILLDELIM^SUN7EMIT(.D2)
+ S F=D2("F"),C=D2("C")
+ S MRN=$$FIELD^SUN7PARSE(.MSG,"QRD",8,1)
+ I MRN="" S MRN=$$FIELD^SUN7PARSE(.MSG,"QRF",1,1)
+ S RM=$$RESOLVE(MRN)
+ S ACKOUT(1)=$$MSH^SUN7EMIT("śūnyatā7","OPENNESS",$G(SAPP,"SANGHA"),$G(SFAC,"NOW"),"ADR"_C_"A19","",.D2)
+ I (RM="")!('$D(^SUN7("BEING",RM))) D  Q
+ . S ACKOUT(2)="MSA"_F_"AR"_F_$G(CTRL)_F_"QRD deprecated since 2000; being "_$S(MRN="":"unspecified",1:MRN)_" unarisen"
+ . S ACKOUT=2
+ S ACKOUT(2)="MSA"_F_"AR"_F_$G(CTRL)_F_"QRD deprecated since 2000"
+ S QSI=$$FINDSEG(.MSG,"QRD",1)
+ S ACKOUT(3)=$S(QSI:$G(MSG("SEG",QSI,"RAW")),1:"QRD"_F_$$NOW^SUN7EMIT()_F_"R"_F_"I"_F_$G(CTRL)_F_F_F_"1"_C_"RD"_F_RM)
+ S NAME=$TR($G(^SUN7("BEING",RM,"NAME")),"^",C)
+ S DOB=$G(^SUN7("BEING",RM,"DOB"))
+ S SEX=$G(^SUN7("BEING",RM,"SEX"))
+ S ADDR=$G(^SUN7("BEING",RM,"ADDR"))
+ S ST=$G(^SUN7("BEING",RM,"STATUS"))
+ S LOC=$TR($G(^SUN7("BEING",RM,"LOC")),"^",C)
+ S ACKOUT(4)="PID"_F_"1"_F_F_RM_C_C_C_"śūnyatā7"_C_"MR"_F_F_NAME_F_F_DOB_F_SEX_F_F_F_ADDR
+ S ACKOUT(5)="NTE"_F_"1"_F_"L"_F_"status="_ST_$S(LOC'="":"; loc="_LOC,1:"")_$S(RM'=MRN:"; resolved from "_MRN,1:"")
+ S ACKOUT=5
  Q
  ;
 MERGEONE(PRIOR,SURV) ; fold PRIOR being into SURV using mumps MERGE
