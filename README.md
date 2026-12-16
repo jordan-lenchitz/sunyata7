@@ -1,6 +1,6 @@
 # śūnyatā7
 
-pure mumps hl7 v2 playground for yottadb.
+pure mumps hl7 v2 playground.
 openness, interbeing, and interdependence in pipe-delimited ascii and utf-8.
 
 ## why
@@ -40,7 +40,8 @@ A03 steps out of the census.
 
 ## requirements
 
-yottadb installed with utf-8 support.
+requires mumps and utf-8.
+śūnyatā7 is built and tested with [yottadb](https://yottadb.org), and other m implementations should work.
 the launcher sources `/usr/local/etc/ydb_env_set` and sets `ydb_chset=UTF-8`.
 
 ## quick start
