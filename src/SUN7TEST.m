@@ -32,7 +32,8 @@ NET ; execute live loopback mllp + two-monks tests only
  I FAIL>0 S $ZSTATUS="",$ECODE="" ZHALT 1
  Q
  ;
-RUNUNIT(PASS,FAIL) ; run tests T1..T16
+RUNUNIT(PASS,FAIL) ; run tests T1..T16, T19..T20
+ N % S %=$$REMOVE^SUN7TRIG(1)
  D T1(.PASS,.FAIL)
  D T2(.PASS,.FAIL)
  D T3(.PASS,.FAIL)
@@ -49,6 +50,8 @@ RUNUNIT(PASS,FAIL) ; run tests T1..T16
  D T14(.PASS,.FAIL)
  D T15(.PASS,.FAIL)
  D T16(.PASS,.FAIL)
+ D T19(.PASS,.FAIL)
+ D T20(.PASS,.FAIL)
  Q
  ;
 RUNNET(PASS,FAIL) ; run live tcp socket tests T17..T18
@@ -498,5 +501,68 @@ T18(PASS,FAIL) ; two monks JOB dialogue over live loopback MLLP
  D EQ("monks 108 in bardo",$G(^SUN7("BEING","108","STATUS")),"BARDO",.PASS,.FAIL)
  D EQ("monks exact 5 unique notes (no double-handle)",NOTES,5,.PASS,.FAIL)
  D EQ("monks last reply had ZKO",$G(^SUN7("MONK","LASTZKO"))["open sky",1,.PASS,.FAIL)
+ D RESET^SUN7ADT
+ Q
+ ;
+T19(PASS,FAIL) ; ZSHOW soul snapshot, UTF-8 triad ($L/$ZL/$ZWIDTH), and $ZBITSTR
+ N OUT,M,SI,SEENREL,SEENUT,SEENST
+ D SNAP^SUN7META(.OUT)
+ D PARSE^SUN7PARSE(.OUT,.M)
+ D EQ("meta snap ORU",$$FIELD^SUN7PARSE(.M,"MSH",9,1),"ORU",.PASS,.FAIL)
+ D EQ("meta snap UTF-8",$$FIELD^SUN7PARSE(.M,"MSH",18),"UNICODE UTF-8",.PASS,.FAIL)
+ D EQ("meta snap ZBT eightfold",$$FIELD^SUN7PARSE(.M,"ZBT",3),"8",.PASS,.FAIL)
+ S (SEENREL,SEENUT,SEENST)=0,SI=0
+ F  S SI=$O(M("SEG",SI)) Q:'SI  D
+ . Q:$G(M("SEG",SI))'="OBX"
+ . I $G(M("SEG",SI,3,"R",1,1))="ZYRELEASE",$G(M("SEG",SI,5))["YottaDB" S SEENREL=1
+ . I $G(M("SEG",SI,3,"R",1,1))="ZUT",+$G(M("SEG",SI,5))>0 S SEENUT=1
+ . I $E($G(M("SEG",SI,3,"R",1,1)),1,6)="STACK_" S SEENST=1
+ D EQ("meta snap has $ZYRELEASE",SEENREL,1,.PASS,.FAIL)
+ D EQ("meta snap has $ZUT",SEENUT,1,.PASS,.FAIL)
+ D EQ("meta snap has $STACK",SEENST,1,.PASS,.FAIL)
+ ; UTF-8 triad: 無我 -> 2 chars, 6 bytes, 4 cols; śūnyatā7 -> 8 chars, 11 bytes, 8 cols
+ D MEASURE^SUN7META("無我",.OUT)
+ D PARSE^SUN7PARSE(.OUT,.M)
+ D EQ("meta triad 無我 $L=2",$G(M("SEG",5,5)),"2",.PASS,.FAIL)
+ D EQ("meta triad 無我 $ZL=6",$G(M("SEG",6,5)),"6",.PASS,.FAIL)
+ D EQ("meta triad 無我 $ZWIDTH=4",$G(M("SEG",7,5)),"4",.PASS,.FAIL)
+ D MEASURE^SUN7META("śūnyatā7",.OUT)
+ D PARSE^SUN7PARSE(.OUT,.M)
+ D EQ("meta triad śūnyatā7 $L=8",$G(M("SEG",5,5)),"8",.PASS,.FAIL)
+ D EQ("meta triad śūnyatā7 $ZL=11",$G(M("SEG",6,5)),"11",.PASS,.FAIL)
+ D EQ("meta triad śūnyatā7 $ZWIDTH=8",$G(M("SEG",7,5)),"8",.PASS,.FAIL)
+ Q
+ ;
+T20(PASS,FAIL) ; $ZTRIGGER automatic karma (SET, KILL -> |""|, TROLLBACK atomicity, REMOVE)
+ N OK,L,M,CNT,BEFORE
+ D RESET^SUN7ADT
+ S OK=$$REMOVE^SUN7TRIG(1)
+ S OK=$$INSTALL^SUN7TRIG(1)
+ D EQ("trig install ok",OK,1,.PASS,.FAIL)
+ ; raw SET fires ADT^A08 + ZMT into ^SUN7("OUTBOX")
+ S ^SUN7("BEING","108","LOC")="GARDEN^MAT-1"
+ K L M L=^SUN7("OUTBOX",1)
+ D PARSE^SUN7PARSE(.L,.M)
+ D EQ("trig SET emitted ADT^A08",$$FIELD^SUN7PARSE(.M,"MSH",9,2),"A08",.PASS,.FAIL)
+ D EQ("trig SET PV1-3 loc",$$FIELD^SUN7PARSE(.M,"PV1",3),"GARDEN^MAT-1",.PASS,.FAIL)
+ D EQ("trig SET ZMT metta",$$FIELD^SUN7PARSE(.M,"ZMT",3)["be at ease",1,.PASS,.FAIL)
+ ; raw SET + KILL on ADDR emits |""| release state
+ S ^SUN7("BEING","108","ADDR")="12 CEDAR PATH"
+ K ^SUN7("BEING","108","ADDR")
+ K L M L=^SUN7("OUTBOX",3)
+ D PARSE^SUN7PARSE(.L,.M)
+ D EQ("trig KILL emitted released PID-11",$$FSTATE^SUN7PARSE(.M,"PID",11),"R",.PASS,.FAIL)
+ ; sand mandala transaction rollback: TSTART + SET + TROLLBACK leaves zero new outbox
+ S BEFORE=+$G(^SUN7("OUTBOX","SEQ"))
+ TSTART ()
+ S ^SUN7("BEING","108","LOC")="ILLUSION^MAT-99"
+ TROLLBACK
+ D EQ("trig TROLLBACK rolled back loc",$G(^SUN7("BEING","108","LOC")),"GARDEN^MAT-1",.PASS,.FAIL)
+ D EQ("trig TROLLBACK rolled back outbox",+$G(^SUN7("OUTBOX","SEQ")),BEFORE,.PASS,.FAIL)
+ ; remove triggers cleanly and verify no further emissions
+ S OK=$$REMOVE^SUN7TRIG(1)
+ D EQ("trig remove ok",OK,1,.PASS,.FAIL)
+ S ^SUN7("BEING","108","LOC")="STILLNESS^MAT-0"
+ D EQ("trig removed -> no new outbox",+$G(^SUN7("OUTBOX","SEQ")),BEFORE,.PASS,.FAIL)
  D RESET^SUN7ADT
  Q

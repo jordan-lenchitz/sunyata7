@@ -126,6 +126,19 @@ watch two mumps `JOB` processes debate over mllp:
 ./bin/sunyata7 monks 6
 ```
 
+snapshot the live yottadb process via `ZSHOW` or measure utf-8 chars, bytes, and columns:
+
+```bash
+./bin/sunyata7 meta
+./bin/sunyata7 meta measure "無我"
+```
+
+fire `$ZTRIGGER` automatic karma on raw `^SUN7` writes and releases:
+
+```bash
+./bin/sunyata7 trig demo
+```
+
 run the eightfold-path fuzzer (888 deterministic messages) or full local ci:
 
 ```bash

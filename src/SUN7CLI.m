@@ -27,6 +27,9 @@ START ; dispatch based on $ZCMDLINE
  I CMD="send" D CMDsend(ARG1,ARG2) Q
  I CMD="monks" D  Q
  . N DONE S DONE=$$DIALOGUE^SUN7MONK(ARG1,ARG2,0)
+ I CMD="meta" D CMDmeta(ARG1,$P($ZCMDLINE," ",3,99)) Q
+ I CMD="trig" D CMDtrig(ARG1) Q
+ I CMD="outbox" D OUTBOX^SUN7TRIG Q
  I CMD="koan" D CMDkoan(ARG1,$P($ZCMDLINE," ",3,99)) Q
  W "śūnyatā7: unknown command '",CMD,"'",!
  D USAGE
@@ -48,6 +51,9 @@ USAGE ; print concise usage
  W "  sunyata7 serve [port] [max]     native mllp tcp listener (default :2575)",!
  W "  sunyata7 send [host] [port]     send stdin over mllp and print unwrapped ack",!
  W "  sunyata7 monks [turns] [port]   two mumps JOB processes debating over mllp",!
+ W "  sunyata7 meta [measure <txt>]   zshow soul snapshot or utf-8 $L/$ZL/$ZWIDTH triad",!
+ W "  sunyata7 trig <subcmd>          install | remove | status | demo ($ZTRIGGER karma)",!
+ W "  sunyata7 outbox                 print trigger-emitted hl7 messages",!
  W "  sunyata7 koan <mode> [arg]      self | verify-self | drop | drift | dissolve |",!
  W "                                  zcorpse | nest | unnest | math",!
  Q
@@ -147,6 +153,26 @@ CMDkoan(MODE,ARG) ; run a koan filter or generator
  . I 'OK S $ZSTATUS="",$ECODE="" ZHALT 1
  D OBXSELF^SUN7KOAN(.OUT)
  F I=1:1:$G(OUT) W OUT(I),!
+ Q
+ ;
+CMDmeta(SUB,ARG) ; emit ZSHOW soul snapshot or UTF-8 triad
+ N OUT,I
+ S SUB=$$LOWER(SUB)
+ I SUB="measure" D  Q
+ . D MEASURE^SUN7META(ARG,.OUT)
+ . F I=1:1:$G(OUT) W OUT(I),!
+ D SNAP^SUN7META(.OUT)
+ F I=1:1:$G(OUT) W OUT(I),!
+ Q
+ ;
+CMDtrig(SUB) ; manage $ZTRIGGER automatic karma on ^SUN7("BEING",*,*)
+ N OK
+ S SUB=$$LOWER(SUB)
+ I SUB="install" S OK=$$INSTALL^SUN7TRIG(0) Q
+ I SUB="remove" S OK=$$REMOVE^SUN7TRIG(0) Q
+ I SUB="status" D STATUS^SUN7TRIG Q
+ I SUB="demo" D DEMO^SUN7TRIG Q
+ W "śūnyatā7 trig: use install | remove | status | demo",!
  Q
  ;
 LOWER(S) ; ascii lowercase
