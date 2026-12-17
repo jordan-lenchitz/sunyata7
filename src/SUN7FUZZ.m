@@ -4,7 +4,7 @@ SUN7FUZZ ; śūnyatā7 deterministic pure-mumps hl7 v2 property fuzzer
  Q
  ;
 RUN(COUNT,SEED,QUIET) ; fuzz COUNT messages from deterministic SEED
- N I,L1,M1,L2,M2,L3,M3,D2,WIRE,FR,UW,L4,M4,FAIL,MSG
+ N I,L1,M1,L2,M2,L3,M3,D2,WIRE,FR,UW,L4,M4,ACK,AM,MT,AC,FAIL,MSG
  S COUNT=+$G(COUNT) I COUNT<1 S COUNT=888
  S SEED=+$G(SEED) I SEED<1 S SEED=108
  S QUIET=+$G(QUIET)
@@ -34,10 +34,17 @@ RUN(COUNT,SEED,QUIET) ; fuzz COUNT messages from deterministic SEED
  . . D WIRE2LINES^SUN7MLLP(UW,.L4)
  . . D PARSE^SUN7PARSE(.L4,.M4)
  . . S MSG=$$CMPMSG(.M1,.M4)
- . . I MSG'="" S FAIL=1 D REPORT(I,SEED,"mllp",MSG,.L1,.L4)
+ . . I MSG'="" S FAIL=1 D REPORT(I,SEED,"mllp",MSG,.L1,.L4) Q
+ . . ; property 4: ADT crash fuzzing (never crashes, always returns valid ACK/ADR)
+ . . K ACK,AM
+ . . D HANDLE^SUN7ADT(.L1,.ACK)
+ . . D PARSE^SUN7PARSE(.ACK,.AM)
+ . . S MT=$$FIELD^SUN7PARSE(.AM,"MSH",9,1),AC=$$FIELD^SUN7PARSE(.AM,"MSA",1)
+ . . I ((MT'="ACK")&(MT'="ADR"))!((AC'="AA")&(AC'="AE")&(AC'="AR")) S FAIL=1 D REPORT(I,SEED,"adt","invalid reply "_MT_"/"_AC,.L1,.ACK)
  ;
+ D RESET^SUN7ADT
  I FAIL S $ZSTATUS="",$ECODE="" ZHALT 1
- I 'QUIET W "  ok  all ",COUNT," fuzzed messages passed (roundtrip, redelimit, mllp)",!
+ I 'QUIET W "  ok  all ",COUNT," fuzzed messages passed (roundtrip, redelimit, mllp, adt)",!
  Q 1
  ;
 RAND(SEED,MAX) ; deterministic LCG returning 1..MAX
@@ -113,7 +120,7 @@ GENATOM(SEED,D) ; generate an escaped utf-8/ascii/boundary atom
  I PICK=16 Q $$ESC^SUN7PARSE("e"_D("R")_"f",.D)
  I PICK=17 Q $$ESC^SUN7PARSE("g"_D("E")_"h",.D)
  I PICK=18 Q $$ESC^SUN7PARSE("i"_D("S")_"j",.D)
- I PICK=19 Q $$ESC^SUN7PARSE("mix"_D("F")_D("C")_D("E")_"end",.D)
+ I PICK=19 Q $$ESC^SUN7PARSE("mix"_D("F")_D("C")_D("E")_$C(10)_"end",.D)
  S RAW="tok"_$$RAND(.SEED,999)
  Q $$ESC^SUN7PARSE(RAW,.D)
  ;

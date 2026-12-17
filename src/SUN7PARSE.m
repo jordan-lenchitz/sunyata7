@@ -25,6 +25,9 @@ PARSE(LINES,MSG) ; parse array LINES(1..n) of segment lines into MSG tree
  . S MSG("SEG",COUNT,"RAW")=LINE
  . D PARSESEG(LINE,COUNT,SEG,.DELIM,.MSG)
  S MSG("COUNT")=COUNT
+ I 'COUNT D
+ . D INITDELIM("",.DELIM)
+ . M MSG("DELIM")=DELIM
  Q
  ;
 PARSEWIRE(RAW,MSG) ; parse single wire string delimited by CR ($C(13)) or LF ($C(10))
@@ -151,7 +154,7 @@ UNESC(S,D) ; unescape hl7 escape sequences (\F\, \S\, \R\, \E\, \T\, \.br\, \Xhh
  . E  I TOK="E" S OUT=OUT_E
  . E  I TOK="T" S OUT=OUT_D("S")
  . E  I TOK=".br" S OUT=OUT_$C(10)
- . E  I $E(TOK,1)="X" S OUT=OUT_$$HEXDEC($E(TOK,2,$L(TOK)))
+ . E  I $E(TOK,1)="X",$$ISHEX($E(TOK,2,$L(TOK))) S OUT=OUT_$$HEXDEC($E(TOK,2,$L(TOK)))
  . E  S OUT=OUT_E_TOK_E
  . S I=END
  Q OUT
@@ -180,6 +183,13 @@ HEXDEC(HEX) ; decode hex pairs like 0A into bytes
  . Q:$L(PAIR)<2
  . S OUT=OUT_$C($$H2D(PAIR))
  Q OUT
+ ;
+ISHEX(HEX) ; true if HEX is non-blank, even-length, and strictly hexadecimal
+ N I,CH,OK
+ I (HEX="")!(($L(HEX)#2)'=0) Q 0
+ S OK=1
+ F I=1:1:$L(HEX) S CH=$E(HEX,I) I "0123456789ABCDEFabcdef"'[CH S OK=0 Q
+ Q OK
  ;
 H2D(H) ; two hex digits to decimal
  N U,D1,D2,DIG

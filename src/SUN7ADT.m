@@ -82,12 +82,14 @@ DOA17(MSG,ACKOUT,CTRL,SAPP,SFAC,D) ; A17 swap patients (two beds exchange storie
  I (MRN1="")!(MRN2="") D BUILDACK(.ACKOUT,"AE",CTRL,"swap requires two PID segments","PID^2^3","101^required field missing",SAPP,SFAC,.D) Q
  I ('$D(^SUN7("BEING",MRN1)))!('$D(^SUN7("BEING",MRN2))) D BUILDACK(.ACKOUT,"AE",CTRL,"both beings must exist before swap","PID^1^3","204^unknown key identifier",SAPP,SFAC,.D) Q
  I MRN1=MRN2 D BUILDACK(.ACKOUT,"AA",CTRL,"accepted: "_MRN1_" swapped with itself","","",SAPP,SFAC,.D) Q
+ TSTART ():SERIAL
  S LOC1=$G(^SUN7("BEING",MRN1,"LOC"))
  S LOC2=$G(^SUN7("BEING",MRN2,"LOC"))
  I LOC2'="" S ^SUN7("BEING",MRN1,"LOC")=LOC2
  E  K ^SUN7("BEING",MRN1,"LOC")
  I LOC1'="" S ^SUN7("BEING",MRN2,"LOC")=LOC1
  E  K ^SUN7("BEING",MRN2,"LOC")
+ TCOMMIT
  D LOGEVT(MRN1,"A17","swapped bed with "_MRN2)
  D LOGEVT(MRN2,"A17","swapped bed with "_MRN1)
  D BUILDACK(.ACKOUT,"AA",CTRL,"accepted: "_MRN1_" and "_MRN2_" traded places","","",SAPP,SFAC,.D)
@@ -188,10 +190,12 @@ DOQRY(MSG,ACKOUT,CTRL,SAPP,SFAC,D) ; deprecated QRY^A19 / QRD / QRF query handle
  ;
 MERGEONE(PRIOR,SURV) ; fold PRIOR being into SURV using mumps MERGE
  N K,NEXTN,I
+ I (PRIOR="")!(SURV="")!(PRIOR=SURV) Q
+ TSTART ():SERIAL
  ; preserve notes from PRIOR into SURV before folding
  S I=0
  F  S I=$O(^SUN7("BEING",PRIOR,"NOTE",I)) Q:'I  D
- . S NEXTN=$O(^SUN7("BEING",SURV,"NOTE",""),-1)+1
+ . S NEXTN=$I(^SUN7("BEING",SURV,"NOTE"))
  . S ^SUN7("BEING",SURV,"NOTE",NEXTN)=^SUN7("BEING",PRIOR,"NOTE",I)
  ; preserve links
  S K=""
@@ -208,6 +212,7 @@ MERGEONE(PRIOR,SURV) ; fold PRIOR being into SURV using mumps MERGE
  S ^SUN7("BEING",SURV,"ALIAS",PRIOR)=1
  S ^SUN7("MERGED",PRIOR)=SURV
  K ^SUN7("BEING",PRIOR)
+ TCOMMIT
  D LOGEVT(SURV,"A40","merged with "_PRIOR)
  Q
  ;
@@ -245,7 +250,7 @@ ADDNOTES(MSG,MRN) ; append any NTE-3 comments onto being notes
  . Q:$G(MSG("SEG",SI))'="NTE"
  . S NTETEXT=$G(MSG("SEG",SI,3))
  . Q:NTETEXT=""
- . S NEXTN=$O(^SUN7("BEING",MRN,"NOTE",""),-1)+1
+ . S NEXTN=$I(^SUN7("BEING",MRN,"NOTE"))
  . S ^SUN7("BEING",MRN,"NOTE",NEXTN)=NTETEXT
  Q
  ;
@@ -274,7 +279,7 @@ FINDSEG(MSG,SEGNAME,OCC) ; locate index of OCC-th segment named SEGNAME
  ;
 LOGEVT(MRN,EVT,NOTE) ; append event to being history
  N N
- S N=$O(^SUN7("BEING",MRN,"HIST",""),-1)+1
+ S N=$I(^SUN7("BEING",MRN,"HIST"))
  S ^SUN7("BEING",MRN,"HIST",N)=EVT_"|"_NOTE
  Q
  ;

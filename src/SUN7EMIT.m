@@ -95,7 +95,8 @@ REDELIM(LINES,COMP,OUT) ; re-emit an HL7 message with a new component delimiter
  N MSG,D
  D PARSE^SUN7PARSE(.LINES,.MSG)
  M D=MSG("DELIM")
- I $G(COMP)'="" S D("C")=COMP
+ D FILLDELIM(.D)
+ I $L($G(COMP))=1,(COMP'=D("F")),(COMP'=D("R")),(COMP'=D("E")),(COMP'=D("S")) S D("C")=COMP
  D EMIT(.MSG,.OUT,.D)
  Q
  ;

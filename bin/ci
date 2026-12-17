@@ -37,6 +37,49 @@ echo "=== 3. cli and fixture smoke pipeline ==="
 ./bin/sunyata7 meta measure "無我" | grep -q "|COLS_\$ZWIDTH^YOTTADB||4|"
 ./bin/sunyata7 trig demo | grep -q "may being 108 be at ease"
 ./bin/sunyata7 monks 6 12578 | grep -q "two monks turned out to be one puddle"
+# end-to-end CLI serve + send smoke + unreachable-port exit-1 check
+./bin/sunyata7 serve 12589 1 >/dev/null 2>&1 &
+SRV_PID=$!
+sleep 0.3
+./bin/sunyata7 send 127.0.0.1 12589 < fixtures/admit.hl7 | grep -q "MSA|AA|"
+wait "$SRV_PID"
+if ./bin/sunyata7 send 127.0.0.1 19996 < fixtures/admit.hl7 >/dev/null 2>&1; then
+  echo "  FAIL unreachable send should exit non-zero"
+  exit 1
+fi
+# SIGUSR1 graceful shutdown (cleans READY + exits 0) and SIGTERM restart recovery
+./bin/sunyata7 serve 12599 5 >/dev/null 2>&1 &
+SRV_PID=$!
+sleep 0.3
+kill -USR1 "$SRV_PID"
+wait "$SRV_PID"
+./bin/sunyata7 serve 12599 5 >/dev/null 2>&1 &
+SRV_PID=$!
+sleep 0.3
+kill -TERM "$SRV_PID"
+wait "$SRV_PID" 2>/dev/null || true
+./bin/sunyata7 serve 12599 1 >/dev/null 2>&1 &
+SRV_PID=$!
+sleep 0.3
+./bin/sunyata7 send 127.0.0.1 12599 < fixtures/admit.hl7 | grep -q "MSA|AA|"
+wait "$SRV_PID"
+# CLI unhappy-path, stdin no-newline, multi-word args, and cross-process trigger lifecycle
+./bin/sunyata7 parse < /dev/null | grep -q "0 segments"
+printf 'MSH|^~\\&|A|B|C|D|20261216||ADT^A01|1|P|2.5.1' | ./bin/sunyata7 parse | grep -q "1 segments"
+./bin/sunyata7 meta measure "hello world" | grep -q "|CHARS_\$L^YOTTADB||11|"
+./bin/sunyata7 koan math "1 + 2 * 3" | grep -q "|9|"
+./bin/sunyata7 koan self | grep -q "SUN7KOAN"
+./bin/sunyata7 test-unit >/dev/null
+./bin/sunyata7 tetra "^SUN7(broken" | grep -q "invalid reference"
+./bin/sunyata7 boguscmd | grep -q "unknown command"
+./bin/sunyata7 trig bogus | grep -q "install | remove | status | demo"
+./bin/sunyata7 reset >/dev/null
+./bin/sunyata7 outbox | grep -q "no messages arisen"
+./bin/sunyata7 trig install >/dev/null
+./bin/sunyata7 trig status | grep -q "SUN7KARMASET"
+./bin/sunyata7 adt < fixtures/admit.hl7 >/dev/null
+./bin/sunyata7 outbox | grep -q "may being 108 be at ease"
+./bin/sunyata7 trig remove >/dev/null
 ./bin/sunyata7 reset >/dev/null
 echo "  ok  cli and fixture smoke pipeline passed"
 

@@ -7,6 +7,7 @@ DROPPIPE(LINES,OUT,TARGET) ; drop one field delimiter in a segment, shifting rea
  N MSG,D,SI,SEG,RAW,POS,F,CNT,DONE
  D PARSE^SUN7PARSE(.LINES,.MSG)
  M D=MSG("DELIM")
+ D FILLDELIM^SUN7EMIT(.D)
  S F=D("F"),CNT=0,DONE=0
  S TARGET=$G(TARGET,"PID")
  S SI=0
@@ -60,6 +61,7 @@ ZKO(LINES,OUT,TEXT) ; append a custom ZKO koan segment to any hl7 message
  N MSG,D,I,CNT
  D PARSE^SUN7PARSE(.LINES,.MSG)
  M D=MSG("DELIM")
+ D FILLDELIM^SUN7EMIT(.D)
  S CNT=0,I=0
  F  S I=$O(MSG("SEG",I)) Q:'I  S CNT=CNT+1,OUT(CNT)=MSG("SEG",I,"RAW")
  I $G(TEXT)="" S TEXT="no delimiter stands alone"
@@ -95,6 +97,7 @@ DISSOLVE(LINES,OUT) ; relax component and repetition boundaries into spaces
  N MSG,D,SI,SEG,MAXF,FI,LINE,VAL
  D PARSE^SUN7PARSE(.LINES,.MSG)
  M D=MSG("DELIM")
+ D FILLDELIM^SUN7EMIT(.D)
  K OUT
  S SI=0,OUT=0
  F  S SI=$O(MSG("SEG",SI)) Q:'SI  D
@@ -114,6 +117,7 @@ ZCORPSE(LINES,OUT) ; append dada Z-segment exquisite corpse (ZKO, ZDA, ZTE, ZBG,
  N MSG,D,F,I,CNT,ROU,LN,SNIP,PREV,ME
  D PARSE^SUN7PARSE(.LINES,.MSG)
  M D=MSG("DELIM")
+ D FILLDELIM^SUN7EMIT(.D)
  S F=D("F"),CNT=0,I=0
  F  S I=$O(MSG("SEG",I)) Q:'I  S CNT=CNT+1,OUT(CNT)=MSG("SEG",I,"RAW")
  ;

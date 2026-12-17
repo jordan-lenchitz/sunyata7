@@ -13,6 +13,7 @@ SHOW(ROOT) ; print annotated utf-8 tree for ROOT (defaults to ^SUN7)
  ;
 TREE(ROOT,OUT) ; build OUT(1..n) lines for ROOT
  N DVAL,CNT,VAL
+ N $ETRAP S $ETRAP="S $ECODE="""",OUT(1)=ROOT_"" (invalid reference)"",OUT=1 Q"
  K OUT
  S CNT=0
  S DVAL=$D(@ROOT)
